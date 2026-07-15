@@ -1,30 +1,63 @@
 from itertools import product
 from datetime import datetime
 
-
 possible_dates = {
-    "ADS": ["2026-08-12", "2026-08-13", "2026-09-10", "2026-09-11", "2026-09-14", "2026-09-15"],
-    "AE": ["2026-08-18", "2026-08-19","2026-08-20", "2026-09-14", "2026-10-12" , "2026-10-13", "2026-11-11" ,"2026-11-12"]
+    "ADS": [
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-09-10",
+        "2026-09-11",
+        "2026-09-14",
+        "2026-09-15",
+    ],
+    "AE": [
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-09-14",
+    ],
+    "PA": [
+        "2026-08-13",
+        "2026-08-25",
+        "2026-08-26",
+        "2026-09-09",
+        "2026-09-29",
+    ],
+    "FGCTA": [
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-09-08",
+        "2026-09-09",
+        "2026-09-10",
+        "2026-09-11",
+        "2026-09-14",
+        "2026-09-15",
+        "2026-09-16",
+    ],
 }
 
 
-
-MIN_DAYS_BETWEEN_EXAMS = 14
-
+MIN_DAYS_BETWEEN_EXAMS = 7
 
 
-EXAM_PERIOD_START = "2026-08-14"
+EXAM_PERIOD_START = "2026-08-01"
 
-EXAM_PERIOD_END = "2026-10-01"
+EXAM_PERIOD_END = "2026-09-30"
 
 
 NO_SAME_DAY = True
 
+OUTPUT_FILE = "exam_variations" + str(MIN_DAYS_BETWEEN_EXAMS) + ".txt"
+
 # --------------------------------------------------
+
 
 def parse_date(date_str):
 
     return datetime.strptime(date_str, "%Y-%m-%d").date()
+
 
 def is_inside_exam_period(date_str):
 
@@ -36,14 +69,8 @@ def is_inside_exam_period(date_str):
 
     return start <= date <= end
 
+
 def satisfies_min_days_between_exams(combination):
-
-    """
-
-    Her sınav çifti arasında en az MIN_DAYS_BETWEEN_EXAMS gün var mı?
-
-    """
-
     dates = list(combination.values())
 
     parsed_dates = [parse_date(d) for d in dates]
@@ -60,55 +87,31 @@ def satisfies_min_days_between_exams(combination):
 
     return True
 
+
 def score_combination(combination):
-
-    """
-
-    Skor küçükse kombinasyon daha iyi.
-
-    Burada amaç sınavları mümkün olduğunca yaymak.
-
-    Daha büyük minimum aralık daha iyi olduğu için negatif skor kullanıyoruz.
-
-    """
-
     parsed_dates = sorted(parse_date(d) for d in combination.values())
 
     gaps = [
-
         (parsed_dates[i + 1] - parsed_dates[i]).days
-
         for i in range(len(parsed_dates) - 1)
-
     ]
 
     if not gaps:
 
         return 0
 
-    # Önce minimum boşluğu büyütmeye çalışır,
-
-    # sonra toplam boşluğu büyütmeye çalışır.
-
     return (-min(gaps), -sum(gaps))
+
 
 def generate_valid_variations(possible_dates):
 
     exams = list(possible_dates.keys())
 
-    # Önce tarih aralığı dışında kalan possible date'leri ele
-
     filtered_dates = {}
 
     for exam, dates in possible_dates.items():
 
-        valid_dates = [
-
-            date for date in dates
-
-            if is_inside_exam_period(date)
-
-        ]
+        valid_dates = [date for date in dates if is_inside_exam_period(date)]
 
         if not valid_dates:
 
@@ -140,26 +143,32 @@ def generate_valid_variations(possible_dates):
 
     return variations
 
+
 all_variations = generate_valid_variations(possible_dates)
 
-print(f"Total valid variations: {len(all_variations)}\n")
+grouped_variations = {}
 
-for i, (score, combination) in enumerate(all_variations, start=1):
+for score, combination in all_variations:
+    sorted_items = sorted(combination.items(), key=lambda item: parse_date(item[1]))
+    exam_sequence = tuple(exam for exam, _ in sorted_items)
+    grouped_variations.setdefault(exam_sequence, []).append((score, sorted_items))
 
-    print(f"Variation {i}")
+with open(OUTPUT_FILE, "w", encoding="utf-8") as output_file:
+    print(f"Total valid variations: {len(all_variations)}", file=output_file)
+    print(f"Total order groups: {len(grouped_variations)}\n", file=output_file)
 
-    # Tarihe göre sıralı yazdır
+    for exam_sequence, variations in grouped_variations.items():
+        group_name = " - ".join(exam_sequence)
 
-    sorted_items = sorted(
+        print("=" * 50, file=output_file)
+        print(f"ORDER GROUP: {group_name}", file=output_file)
+        print(f"Variations in group: {len(variations)}", file=output_file)
+        print("=" * 50, file=output_file)
 
-        combination.items(),
+        for i, (score, sorted_items) in enumerate(variations, start=1):
+            print(f"Variation {i}", file=output_file)
 
-        key=lambda item: parse_date(item[1])
+            for exam, date in sorted_items:
+                print(f"  {date}: {exam}", file=output_file)
 
-    )
-
-    for exam, date in sorted_items:
-
-        print(f"  {date}: {exam}")
-
-    print()
+            print(file=output_file)
